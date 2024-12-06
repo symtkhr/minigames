@@ -1,0 +1,96 @@
+
+<style>
+  .dot { width:8px; height:8px; background-color:red; border-radius: 50%; position:absolute; }
+</style>
+<body>
+  <input id="box" />
+  <div id="scorebox" style="width:100%; height:200px; border:solid gray 1px; position:relative;overflow:hidden;">
+    <div style="border-left:solid blue 1px; width:1px; height:200px; left:204px; position:absolute;"></div>
+    <div id="score" style="position:relative;"></div>
+
+  </div>
+</body>
+
+<script>
+
+const $tag = (tag,$dom) => [...($dom || document).getElementsByTagName(tag)];
+const $c = (name,$dom) => [...($dom || document).getElementsByClassName(name)];
+const $id = (id) => document.getElementById(id);
+const $q = (q) => [...document.querySelectorAll(q)];
+
+  $id("score").innerHTML = `<div class=dot></div>`.repeat(1024);
+  let i = 0;
+  let st = 0;
+  const reset = () => {
+      $id("box").value = "";
+      $c("dot").map($d => $d.style.left = $d.style.top = "-20px");
+      i = 0;
+  };
+  reset();
+  const BPM = 60;
+  const WPB = 480/5; // width per beat
+  const SCORE = {};
+  SCORE.l = ("1".repeat(4) + "2".repeat(8) + "3".repeat(12) + "4".repeat(16)).repeat(4).split("").map((v,i) => 480/parseInt(v));
+  SCORE.r = ("1".repeat(4*4) + "2".repeat(8*4) + "3".repeat(12*4) + "4".repeat(16*4)).split("").map((v,i) => 480/parseInt(v));
+  //SCORE.l = "4".repeat(4*4*8).split("").map((v,i) => 480/parseInt(v));
+  //SCORE.r = "3".repeat(4*3*8).split("").map((v,i) => 480/parseInt(v));
+  
+  SCORE.l.map((v,i) => {
+      console.log(i,v);
+      let $dotn = $c("dot")[i+1];
+      let $dot = $c("dot")[i];
+      if (i == 0) $dot.style.left = 0;
+      $dotn.style.left = (v/480*WPB + parseInt($dot.style.left)) + "px" ;
+      $dot.style.top = (10) + "px";
+      if (v == 480) $dot.innerText = String.fromCharCode(0x2669);
+      if (v == 240) $dot.innerText = String.fromCharCode(0x266a);
+      if (v == 160) $dot.innerText = String.fromCharCode(0x266b);
+      if (v == 120) $dot.innerText = String.fromCharCode(0x266c);
+  });
+  SCORE.r.map((v,i) => {
+      let $dotn = $c("dot")[i+257];
+      let $dot = $c("dot")[i+256];
+      if (i == 0) $dot.style.left = 0;
+      $dotn.style.left = (v/480*WPB + parseInt($dot.style.left)) + "px" ;
+      $dot.style.top = (30) + "px";
+      if (v == 480) $dot.innerText = String.fromCharCode(0x2669);
+      if (v == 240) $dot.innerText = String.fromCharCode(0x266a);
+      if (v == 160) $dot.innerText = String.fromCharCode(0x266b);
+      if (v == 120) $dot.innerText = String.fromCharCode(0x266c);
+  });
+  $id("score").style.left= "200px";
+  //1px in Xms = (WPB)px in (60000/BPM)ms
+  let interval = (60000 / BPM) / (WPB);
+  const run = () => {
+      setInterval((e) => {
+          //console.log(e);
+          let $d = $id("score");
+          $d.style.left = (parseInt($d.style.left) - 1) + "px";
+          //run();
+      }, interval);
+  }
+
+  const near = (target, standard) => Math.abs(standard - target) < 16;
+
+  // 1000ms = 96px
+  let seikai = $c("dot").map(v => parseInt(v.style.left));
+  $id("box").focus();
+  $id("box").onkeydown = (e) => {
+      if (e.key=="Enter") return reset();
+      if (st == 0) { st = e.timeStamp; run(); }
+      let left = (e.timeStamp - st);
+      let rh = e.key == "0" ? 0 : 256;
+      let score = 200 - parseInt($id("score").style.left);
+      let idx = seikai.slice(rh,rh+256).findIndex(v => near(score,v));
+      console.log(left, score, seikai[idx+rh]);
+      if (true || idx==-1) {
+          $c("dot")[512+i].style.left = (score) + "px";
+          $c("dot")[512+i].style.top = (100+rh/25) + "px";
+          $c("dot")[512+i].style.backgroundColor = "black";
+          i++;
+      }
+      $c("dot")[idx+rh].style.backgroundColor="#0f0";
+  };
+
+      
+</script>

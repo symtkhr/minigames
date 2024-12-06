@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<head>
+<meta http-equiv="pragma" content="no-cache" />
+<meta http-equiv="content-type" content="text/html; charset=utf-8" />
+<meta name="viewport" content="width=400px,initial-scale=1" />
+<style>
+  body {
+      padding:0;
+      margin:0;
+      height:600px;
+      width:400px;
+  }
+  #body {
+      font-family: gothic;
+      font-size: 30px;
+      width:400px;
+      height:600px;
+      border: 1px green solid; 
+  }
+  #body.pinch {
+      background-color: #fcc;
+  }
+  #body.end {
+      background-color: #822;
+  }
+  #screen {
+      width:100%; height:300px;
+      border: 1px green solid; position:relative;
+      overflow:hidden;
+  }
+  #indicator {
+      color:white; height:40px; background:black; text-align:center; font-size:30px;
+  }
+  #uibox span {
+      border-radius: 50%;
+      display: inline-block;
+      text-align: center;
+      width: 90px;
+      height: 90px;
+      line-height: 90px;
+      font-size: 60px;
+      font-family: bold;
+      border: 1px solid gray;
+      cursor:pointer;
+  }
+  #uibox span:hover {
+      background-color:yellow;
+  }
+  #resultbox {
+      font-size: 20px;
+      position:absolute; width:200px; height:200px; background:black; top: 20px; left:10px; opacity:.8;
+      color:white;
+  }
+  #menu {
+      display: flex;
+      justify-content: space-around;
+  }
+  #menu a, fieldset a {
+      display:block;
+      border:solid black 1px;
+      border-radius: 60px;
+      text-align:center;
+      width: 150px;
+      text-decoration:none;
+      background-color:orange;
+      color:#905;
+      margin:auto;
+  }
+  #menu a:hover, #resultbox a:hover {
+      color:white;
+  }
+  fieldset a {
+      display:inline-block;
+      cursor:pointer;
+      width: 90px;
+  }
+  #demon {
+      position:absolute; width:230px; height:250px; right:280px; bottom:-15px;
+      background-image:url(youkai_nurikabe.png); background-size: auto 250px;
+  }
+  #wall {
+      line-height:200px; position:absolute; width:150px; height:300px; background-color:black; right:0;
+      text-align:center; color:#233; font-size:40px; overflow:hidden;
+      background-image:url(block_pattern.png); background-position:left -57px top -40px;
+  }
+  #wall.shake {
+      background-position:left -57px top -45px;
+  }
+  #runner {
+      position:absolute; width:80px; height:100px; right:100px; bottom:0;
+  }
+</style>
+<title>Wallprime</title>
+</head>
+<body>
+<div id="body">
+<div id="screen">
+  <div id="wall"></div>
+  <div id="demon"></div><aimg src="youkai_nurikabe.png" style="height:250px;"></adiv>
+  <div id="runner"><img src="figure_hashiru.png" style="height:100px;"></div>
+  <fieldset id="resultbox">
+    <legend>Result</legend>
+    <div id="result"></div>
+    <a href="#">Top</a>
+    <a id="retry">Retry</a>
+  </fieldset>
+</div>
+<div id="indicator">Wallprime</div>
+<div id="uibox" style="display:flex; user-select:none;">
+  <div id="ui" style="width:300px; text-align:center;"></div>
+  <div id="punch" style="width:100px; font-size:40px;">
+    <span id="bs" style="height:90px;">&#x232b;</span><br/>
+    <span id="set" style="height:150px; line-height:150px; border-radius:20px;">👊</span>
+  </div>
+</div>
+<div id="menu" style="width:100%;">
+  <div>
+  <a href="#1">Easy</a>
+  <a href="#2">Normal</a>
+  <a href="#3">Hard</a>
+  <a href="#4">Expert</a>
+  <a href="#5">Insane</a>
+  </div>
+  <div>
+    <a href="#6">Step up</a>
+  </div>
+</div>
+</div>
+</div>
+</body>
+<script>
+const $tag = (tag,$dom) => [...($dom || document).getElementsByTagName(tag)];
+const $c = (name,$dom) => [...($dom || document).getElementsByClassName(name)];
+const $id = (id) => document.getElementById(id);
+const $q = (q) => [...document.querySelectorAll(q)];
+
+const TIME = 60;
+const TIMERSLV = 10; // [tick/s]
+const PRIMES = [2,3,5,7,11,13,17,19,23,29,31,37,41,43,47,53];
+let game = {};
+
+/*
+game.state: Number, Punch, Timer, Gameover
+"start"   : O       -      stop   -
+"punch"   : O       O      run    O
+"wait"    : -       -      run    -
+"end"     : O       -      stop   O
+*/
+
+const main = () => {
+    $id("body").classList = [];
+    $id("runner").style.right = "100px";
+    $id("demon").style.right = "280px";
+    $id("resultbox").style.display = "none";
+
+    $id("indicator").innerText = "Wallprime";
+    $id("wall").style.right = 0;
+    $id("menu").style.display = "flex";
+    $id("uibox").style.display = "none";
+
+    window.addEventListener('hashchange', game_start);
+};
+
+const game_start = () => {
+    game = {
+        chasing: null,
+        time: TIME * TIMERSLV,
+        state: "start",
+        end: false,
+        combo: 0,
+        wall: 0,
+        miss: 0,
+        stepup: false,
+    };
+    game.qs = make_walls();
+
+    let level = parseInt(location.hash.split("#").pop());
+    if (!level) return main();
+    $id("uibox").style.display = "flex";
+    $id("menu").style.display = "none";
+    make_wall(level - 1);
+};
+
+const draw_keys = (level) => {
+    const keys = PRIMES.slice(0,[3,4,6,9,16][level % 5]);
+    $id("ui").innerHTML = keys.map(v => `<span>` + v + `</span>`).join("");
+    $q("#ui span").map($b => {
+        let size = [120,120,90,84,60][level % 5];
+        $b.style.width = size + "px";
+        $b.style.height = size + "px";
+        $b.style.lineHeight = size + "px";
+        $b.style.fontSize = (size * 2 / 3) + "px";
+    });
+    return keys;
+};
+const make_quiz = (level) => {
+    let keys = PRIMES.slice(0,[3,4,6,9,16][level]);
+    let q = {
+        factor: Array(parseInt(Math.random() * 4) + 2).fill(0)
+            .map(_ => keys[parseInt(Math.random() * keys.length)]),
+        answer: [],
+        perfect: true,
+        timebouns: 1,
+    };
+    q.product = q.factor.reduce((sum,v) => (sum * v), 1);
+    q.sum = q.factor.reduce((sum,v) => (sum + v), 0);
+    q.digit = q.product.toString().length;
+    q.timebonus = [1,2,6,12,20,30,42,56,72,90,110].slice(q.digit - 1).shift() / 10;
+    return q;
+};
+const make_walls = () => {
+    let qs = Array(50).fill(0).map((v,i)=>make_quiz(i<30?parseInt(i/6):4))
+        .filter((v,i,self)=>self.findIndex(s=>s.product==v.product)==i)
+        .sort((a,b)=>a.sum-b.sum)
+    qs.map((q,i)=>console.log(JSON.stringify([i,q.product,q.sum,q.factor])));
+    return qs;
+};
+const make_wall = (level) => {
+    game.stepup = (level < 0 || 4 < level);
+    if (game.stepup) {
+        q = game.qs.shift() || make_quiz(4);
+        draw_keys(4);
+    }
+    else {
+        draw_keys(level);
+        q = make_quiz(level);
+    }
+    const opening = () => {
+        game.state = "start";
+        $id("wall").innerText = q.product;
+        $id("wall").style.fontSize = q.digit < 7 ? "" : parseInt(150*40/25 / q.digit) + "px";
+        $id("wall").style.right = "-150px";
+        $id("wall").style.opacity = 1;
+        $id("uibox").style.opacity = 1;
+        game.demonwalk();
+
+        let p = -150;
+        let running = setInterval(() => {
+            p += (p < -50) ? 2 : 1;
+            $id("wall").style.right = p + "px";
+            $id("runner").style.bottom = (Math.sin(p)*5) + "px";
+            $id("indicator").innerText = "";
+            if (p < 0) return;
+            clearInterval(running);
+            game.state = "punch";
+            game.chasing = setInterval(() => {
+                game.demonwalk();
+                if (game.state == "punch" || (game.state == "wait" && 0 < game.time)) game.time -= 0.1 * TIMERSLV;
+                $id("body").classList = (game.time < 5 * TIMERSLV) ? ["pinch"] : [];
+                if (0 < game.time || game.state == "start" || game.state == "wait") return;
+                clearInterval(game.chasing);
+                ending();
+            }, 1000/TIMERSLV);
+        }, 10);
+    };
+
+    game.demonwalk = () => $id("demon").style.right = (100 + 50 + 4 * game.time / TIMERSLV) + "px";
+
+    $q("#uibox span").map($k => $k.onclick = () => {
+        if (game.state == "wait") return;
+        if ($k.id == "set") {
+            if (game.state != "punch" && game.state != "end") return;
+            return punch();
+        }
+        if ($k.id == "bs") {
+            q.answer.pop();
+        } else {
+            q.answer.push(parseInt($k.innerText));
+        }
+        $id("indicator").innerText = q.answer.join("x");
+    });
+
+    let punch = () => {
+        game.state = "wait";
+        let punching = () => {
+            if (q.answer.length == 0) {
+                if (q.product == 1) return show_clear();
+                game.state = "punch";
+                q.perfect = false;
+                return;
+            }
+            let p = q.answer.shift();
+            if (q.product % p != 0) {
+                q.answer = [];
+                $id("indicator").innerText = "";
+                sounds("wall.manuke");
+                game.state = game.time < 0 ? "end" : "punch";
+                if (game.end) return;
+                game.time -= TIMERSLV; // 1s penalty
+                game.demonwalk();
+                game.miss++;
+                q.perfect = false;
+                return;
+            }
+            sounds("wall.litepunch");
+            $id("wall").classList.add("shake");
+            setTimeout(() => $id("wall").classList.remove("shake"), 100);
+            q.product /= p;
+            $id("wall").innerText = q.product;
+            $id("indicator").innerText = q.answer.join("x");
+            setTimeout(punching, 300);
+        };
+        punching();
+    };
+
+    let show_clear = () => {
+        game.state = "wait";
+        let bonus = q.timebonus * (q.perfect ? 2 : 1);
+        game.time += TIMERSLV * bonus;
+        $id("indicator").innerText = "Time Bonus: +" + bonus + "s";
+        $id("wall").innerText = q.perfect ? "Perfect!" : "";
+        sounds("wall.fumikomi");
+        clearInterval(game.chasing);
+        let opac = 10;
+        let fade = setInterval(() => {
+            if (0 <= opac) {
+                $id("wall").style.opacity = opac / 10;
+                if (game.end)
+                    $id("uibox").style.opacity = opac / 10;
+                opac--;
+                return;
+            }
+            clearInterval(fade);
+            if (game.end) return;
+            game.wall++;
+            make_wall(level);
+        }, 50);
+    };
+
+    opening();
+};
+
+let ending = () => {
+    if (game.end) return;
+    game.end = true;
+    game.state = "end";
+    $id("body").classList = ["end"];
+    $id("runner").style.right = "100px";
+    $id("result").innerText = ["Wall: " + game.wall , "Miss: " + game.miss].join("\n");
+    sounds("wall.noroi");
+    let kidnapping = setInterval(() => {
+        let p1 = parseInt($id("demon").style.right) + 2;
+        let p2 = parseInt($id("runner").style.right) + 2;
+        $id("demon").style.right = p1 + "px";
+        $id("runner").style.right = p2 + "px";
+        if (p2 < 450) return;
+        clearInterval(kidnapping);
+        $id("resultbox").style.display = "block";
+        game.state = "punch";
+        $id("retry").onclick = () => { main(); game_start(); };
+    }, 10);
+};
+
+const sounds = (v) => {
+    let audio = new Audio(v+".mp3");
+    audio.play();
+};
+
+location.hash = "";
+main();
+</script>
