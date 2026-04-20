@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+<head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <script type="text/javascript" src="qk.make10.js"></script>
+    <title>QK Puzzle to Make 10</title>
+    </head>
+<style>
+    body { width: 800px; background:#ccc;}
+    textarea, button { font-size: 20px; font-family:monospace; }
+    textarea {width:20em; height:30em;background:#335533;color:#dcd; }
+    td { vertical-align:top;}
+</style>
+<body>
+  <p>
+    This application,
+    just like the one programmed by Tsurusaki in <a href="https://www.youtube.com/watch?v=4mh9qsH0Zhs" target="_blank">this video</a>,
+    calculates the given number using 4 arithmetic operations.
+  </p>
+  <button id="calc" >Calculation (Ctrl+Enter)</button>
+  <table><tr><td>
+  <textarea id="number">
+1, 2, 3, 4 = 15
+4, 8, 8, 9 = 23
+3, 5, 8, 9 = 24
+1, 3, 5, 7 = 19
+1, 2, 2, 6, 7, 9 = 16
+1, 2, 3, 3, 3, 9 = 13
+1, 4, 5, 6, 6, 6 = 9
+1, 5, 6, 7 = 13
+1, 2, 3, 6, 6 = 24
+2, 3, 4, 4 = 19
+2, 4, 7, 9, 9 = 14
+3, 4, 7, 8, 8, 9 = 8
+1, 3, 4, 6 = 9
+2, 3, 9, 9 = 14
+1, 3, 4, 3, 5 = 22
+1, 4, 6, 6 = 8
+1, 1, 4, 6, 6, 8 = 17
+4, 4, 5, 7, 8 = 16
+3, 3, 4, 7 = 25
+2, 2, 6, 8, 9 = 17
+1, 8, 9, 9 = 16
+2, 5, 5, 6, 6, 8 = 15
+2, 2, 3, 6, 8 = 12
+6, 6, 7, 8, 9 = 22
+1, 6, 8, 8 = 18
+2, 5, 7, 7, 8 = 18
+3, 3, 4, 8 = 19
+5, 6, 9, 9 = 8
+1, 2, 3, 4, 8, 9 = 22
+1, 2, 7, 8 = 17
+1, 1, 3, 6, 9 = 14
+2, 6, 7, 9 = 21
+1, 4, 6, 7 = 23
+1, 4, 4, 6, 8 = 12
+1, 3, 5, 9 = 14
+1, 1, 3, 5, 5, 7 = 24
+2, 2, 5, 6 = 12
+1, 6, 8, 8 = 18
+1, 3, 4, 6 = 13
+2, 6, 6, 8, 8 = 19
+3, 4, 4, 9 = 11
+1, 4, 6, 9 = 17
+4, 7, 8, 8 = 10
+1, 6, 8, 9 = 18
+3, 4, 6, 8 = 18
+1, 2, 4, 8, 9 = 13
+3, 7, 8, 8 = 18
+1, 2, 3, 3, 6 = 18
+4, 5, 9, 9, 9 = 17
+5, 6, 7, 9 = 19
+3, 6, 6, 8 = 21
+1, 2, 7, 7, 8 = 17
+2, 3, 6, 6 = 19
+</textarea>
+  </td><td><textarea id="result"></textarea>
+  </td></tr></table>
+</body>
+
+<script>
+const $id = id => document.getElementById(id);
+const $c = cn => [...document.getElementsByClassName(cn)];
+const $q = (query) => [...document.querySelectorAll(query)];
+
+  $id("calc").onclick = () => {
+      $id("result").value = $id("number").value.trim().split("\n").map((row,i) => {
+          let value = row.split("//").shift().match(/[0-9]+/g);
+          if (!value) return;
+          value = value.map(v => parseInt(v));
+          let target = value.pop();
+          return "Q" + (i + 1) + ": " + (find_operation_v1(value, target) || find_operation_v2(value, target));
+      }).join("\n");
+
+      // validation of result
+      $id("result").value.split("\n").map(eq => {
+          let m = eq.split(":").pop().split("=");
+          if (eval(m[0]) != parseInt(m[1])) console.log(eq);
+      });
+  };
+  $id("number").onkeydown = (e) => {
+      if (e.key != "Enter" || !e.ctrlKey) return;
+      $id("calc").onclick();
+  };
+</script>

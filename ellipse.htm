@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/3.3.0/math.min.js"></script>
+</head>
+<body style="background:#112; color:white;">
+  An ellipse will be generated from the given five points.
+  <svg id="svg" style="top:0;left:0;position:absolute; border:1px solid gray;" version="1.1" viewBox="0 0 1200 720" width="1200" height="720"></svg>
+</body>
+<script>
+
+let rotate_daen = (P,Q,R,A,B,deg) => {
+    let th = deg/180*Math.PI;
+    th = Math.atan(R/(P-Q))/2;
+    let sr = Math.sin(th);
+    let cr = Math.cos(th);
+
+    let P0 = P*cr*cr + Q*sr*sr + R*cr*sr;
+    let Q0 = P*sr*sr + Q*cr*cr - R*cr*sr;
+    let A0 = A*cr + B*sr;
+    let B0 = -A*sr + B*cr;
+    let R0 = (Q-P)*2*sr*cr + R*(cr*cr-sr*sr)
+
+    let RX = Math.sqrt((1 + A0*A0/4/P0 + B0*B0/4/Q0)/P0);
+    let RY = Math.sqrt((1 + A0*A0/4/P0 + B0*B0/4/Q0)/Q0);
+    let CX = -A0/2/P0;
+    let CY = -B0/2/Q0;
+
+    let eq = [P0,Q0,A0,B0,R0].map(co => parseInt(co*1000)/1000).map((co,i)=>co.toString() + ("x^2,y^2,x,y,xy".split(",")[i])).join("+");
+    console.log(eq + " = 1");
+
+    return [CX,CY,RX,RY,th/Math.PI*180];
+};
+
+const $tag = (n,$parent) => [...($parent||document).getElementsByTagName(n)];
+const $cn = $c = (n,$parent) => [...($parent || document).getElementsByClassName(n)];
+const $id = (id) => document.getElementById(id);
+
+const draw_daen_p = (ps) => {
+    const X = ps.map(p=>[...p, ...p.map(v=>math.multiply(v,v)),math.multiply(p[0],p[1])]);
+    const invX = math.inv(X);
+    let A,B,P,Q,R,cx,cy,rx,ry,deg;
+    [A,B,P,Q,R] = invX.map(v=>v.reduce((sum,a)=>sum+a));
+    [cx,cy,rx,ry,deg] = rotate_daen(P,Q,R,A,B);
+    console.log(cx,cy,rx,ry,deg);
+    $id("svg").innerHTML += `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill=none stroke=yellow transform="rotate(${deg})" />`;
+};
+
+let hist = [];
+window.onload = () => {
+    $id("svg").onclick = (e) => {
+        hist.push([e.offsetX,e.offsetY].map(v=>parseInt(v)));
+        $id("svg").innerHTML = hist.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill=yellow />`).join("");
+        if (hist.length < 5) return;
+        draw_daen_p(hist.slice(-5));
+        hist = [];
+    };
+};
+</script>
+

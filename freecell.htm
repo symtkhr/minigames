@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html>
+<head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+    <title>Free Cell</title>
+    </head>
+    <style>
+    body { width: 650px; }
+.card {
+    display: inline-block;
+    width: 65px;
+    font-size:25px;
+    height: 40px;
+    line-height: 40px;
+    text-align:center;
+    border-radius: 5px;
+    border: 1px solid gray;
+    cursor:pointer;
+    background:white;
+}
+table th {
+    height: 20px;
+}
+table td {
+    width: 80px;
+    vertical-align:top;
+    background: #eeffee;
+    text-align:center;
+}
+#stack {
+    height: 500px;
+}
+#table {
+    background-color: #ccddcc;
+}
+#table span.select {
+    background-color: #ccffcc;
+}
+#stack td.select span {
+    background-color: #ccffcc;
+}
+
+    </style>
+    <body>
+    <button>New</button>
+    <button>Restart</button>
+    <div id="table"></div>
+</body>
+
+<script>
+Array.prototype.shuffle = function() {
+    let array = this;
+    for (let i = array.length - 1; 0 < i; i--) {
+        const j = parseInt(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+};
+let game = {
+    stack: [],
+    free: [],
+    goal: [],
+};
+game.init = () => {
+    let cards = [...Array(52)].map((_,i)=>i).shuffle();
+    game.stack = [...Array(8)].map((_,i) => cards.splice(0, i < 4 ? 7 : 6));
+    game.free = [-1,-1,-1,-1];
+    game.goal = [0,0,0,0];
+    return true;
+};
+const isAligned = (a,b) => (a % 13 + 1 == b % 13) && parseInt(a / 26) != parseInt(b / 26);
+const alignedsize = (stack) => stack.findIndex((c,i,self) => {
+    return (self.length <= i + 1) || !isAligned(c, self[i + 1]);
+});
+game.addfree = (stackidx,freeidx) => {
+    let idx = game.free.indexOf(-1);
+    if (freeidx && game.free[freeidx] == -1) idx = freeidx;
+    if (idx < 0) return;
+    game.free[idx] = game.stack[stackidx].shift();
+    game.show();
+    return true;
+};
+game.removefree = (freeidx, stackidx) => {
+    let stack = game.stack[stackidx];
+    let c = game.free[freeidx];
+    if (stack.length && !isAligned(c, stack[0])) return console.log("cannot move", c, stack[0]);
+    stack.unshift(c);
+    game.free[freeidx] = -1;
+    game.show();
+    return true;
+};
+game.addgoal = (pos) => {
+    let c = (pos < game.stack.length) ? game.stack[pos][0] : game.free[pos - 8];
+    if (c < 0) return console.log("no card");
+    let suit = parseInt(c / 13);
+    if (game.goal[suit] != c % 13) return console.log("cannot goal");
+    game.goal[suit]++;
+    if (pos < game.stack.length)
+        game.stack[pos].shift();
+    else
+        game.free[pos - 8] = -1;
+    game.show();
+    return true;
+};
+game.stackmove = (index1, index2) => {
+    let from = game.stack[index1];
+    let onto = game.stack[index2];
+    if (from.length == 0) return console.log("no card");
+    let set = onto.length ? (onto[0] % 13 - from[0] % 13) : (13 - from[0] % 13);
+    if (set <= 0) return console.log("cannot move");
+    let n = alignedsize(from.slice(0, set));
+    if (onto[0] && !isAligned(from[n], onto[0])) return console.log("cannot move");
+
+    let freelen = game.free.filter(c => c < 0).length + game.stack.filter(r => r.length == 0).length;
+    if (onto.length == 0 && freelen - 1 < n) n = freelen - 1;
+    if (freelen < n) return console.log("lack of free");
+    let move = from.splice(0,n+1);
+    onto.unshift(...move);
+    game.show();
+    console.log(n,set);
+    return true;
+};
+game.autogoal = () => {
+    let min = game.goal.reduce((min,c) => c < min ? c : min, 13);
+    console.log(min);
+    if (min == 13) return console.log("clear");
+    game.stack.map((s,i) => { if (s[0] % 13 == min) game.addgoal(i); });
+    game.free.map((c,i) => { if (c % 13 == min) game.addgoal(i + 8); });
+    let anime = min != game.goal.reduce((min,c) => c < min ? c : min, 13);
+    // check if min value updated
+    if (anime) setTimeout(() => game.autogoal(), 150);
+    game.show(anime);
+};
+
+
+const $id = id => document.getElementById(id);
+const $c = cn => [...document.getElementsByClassName(cn)];
+const $q = (query) => [...document.querySelectorAll(query)];
+game.show = (anime) => {
+    const $card = c => `<span class="card" style="color:${c<26 ?"black":"red"}">`
+          + `${c<0 ? ".":"A,2,3,4,5,6,7,8,9,10,J,Q,K".split(",")[c%13]+String.fromCodePoint(0x2660+[0,3,5,6][parseInt(c/13)])}`
+          + `</span>`;
+    if (anime) return;
+    $id("table").innerHTML =
+        `<table style="width:100%;"><tr><th>free:</th><th>goal:</th></tr>`
+        + `<tr><td id="free">` + game.free.map(c => $card(c)).join("") + `</td>`
+        + "<td>" + game.goal.map((c,i) => $card(c ? i * 13 + c-1 : -1)).join("") + `</tr></table>`
+        + "<table id=stack><tr><th colspan=8>stack:</th></tr>"
+        + "<tr>" + game.stack.map(row => "<td>" + row.map(c => $card(c)).reverse().join("<br/>") + "</td>").join("")
+        + "</tr></table>";
+    $q("#stack td, #free span").map(($stack,i) => $stack.onclick = (e) => {
+        e.stopPropagation();
+        if (!$c("select").length) return $stack.classList.add("select");
+        let $from = $c("select")[0];
+        let $onto = $stack;
+        let idx1 = $q("#stack td").findIndex($dom => $dom == $from);
+        let idx2 = $q("#stack td").findIndex($dom => $dom == $onto);
+        let idx3 = $q("#free span").findIndex($dom => $dom == $from);
+        let idx4 = $q("#free span").findIndex($dom => $dom == $onto);
+        console.log(idx1,idx2,idx3,idx4);
+        if (!(idx1 < 0) && !(idx2 < 0)) idx1 == idx2 ? game.addfree(idx1) || game.addgoal(idx1) : game.stackmove(idx1,idx2);
+        if ( (idx1 < 0) && !(idx2 < 0)) game.removefree(idx3,idx2);
+        if (!(idx1 < 0) &&  (idx2 < 0)) game.addfree(idx1,idx4);
+        if ( (idx1 < 0) &&  (idx2 < 0) && (idx3 == idx4)) game.addgoal(idx3 + 8);
+        if ($from) $from.classList.remove("select");
+        game.autogoal();
+    });
+    $id("table").onclick = () => {
+        if ($c("select").length) $c("select")[0].classList.remove("select");
+    };
+};
+game.init();
+game.show();
+
+</script>
